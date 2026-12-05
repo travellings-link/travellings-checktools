@@ -42,6 +42,7 @@ import {
   VERDICT_KEEP,
   VERDICT_LABEL
 } from '../api/nonRunRemovals'
+import ContactInfo from '../components/ContactInfo'
 import IssueLink from '../components/IssueLink'
 import { fetchReviewSites, safeSiteUrl, SITE_STATUS_OPTIONS } from '../api/travellings'
 
@@ -528,7 +529,9 @@ function NonRunReviewPage({ kind = 'nonrun' }) {
                       <Box className="mt-2 flex flex-wrap items-center gap-1">
                         <Chip size="small" label={'ID ' + current.id} />
                         <Chip size="small" label={statusLabel(current.status)} />
-                        <IssueLink issue={current.issue} />
+                      </Box>
+                      <Box className="mt-3">
+                        <ContactInfo issue={current.issue} email={current.email} />
                       </Box>
                       {currentHref ? (
                         <Link
