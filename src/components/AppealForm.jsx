@@ -4,26 +4,33 @@ import {
   Button,
   CircularProgress,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
-  TextField
+  Switch,
+  TextField,
+  Typography
 } from '@mui/material'
 import GavelRoundedIcon from '@mui/icons-material/GavelRounded'
-import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded'
 import { useId, useState } from 'react'
 import { submitAppeal } from '../api/appeals'
 import { errorMessage } from '../api/client'
 import { OTHER_REASON, REMOVAL_REASONS } from '../api/reasons'
 
 // 公开申诉表单：登录页模块与站点行「发起申诉」弹窗共用。
-// 提交后后端直建 GitHub「反馈」Issue，这里展示票据（编号+链接）；处理进展只在 GitHub 跟进。
+// 提交后后端落库站内申诉台账，这里展示本地票据编号；维护组在「申诉处理」页跟进。
 // onSuccess(ticket) 供父组件即时刷新申诉缓存（徽章状态），登录页无缓存可不传。
+// 实名提交为可选开关：开启后必须留联系方式，仅维护组可见，不公开。
+const MAX_CONTACT_LENGTH = 200 // 与后端 AppealFormRules.MAX_CONTACT_LENGTH 一致
+
 function AppealForm({ initialUrl = '', onSuccess }) {
   const reasonLabelId = useId()
   const [url, setUrl] = useState(initialUrl)
   const [reason, setReason] = useState(REMOVAL_REASONS[0])
   const [detail, setDetail] = useState('')
+  const [realName, setRealName] = useState(false)
+  const [contact, setContact] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [ticket, setTicket] = useState(null)
@@ -42,9 +49,18 @@ function AppealForm({ initialUrl = '', onSuccess }) {
       setError('选择「其他」时必须写明具体原因')
       return
     }
+    if (realName && !contact.trim()) {
+      setError('同意实名提交后请留下联系方式')
+      return
+    }
     setSubmitting(true)
     try {
-      const created = await submitAppeal({ url: url.trim(), reason, detail: detail.trim() })
+      const created = await submitAppeal({
+        url: url.trim(),
+        reason,
+        detail: detail.trim(),
+        contact: realName ? contact.trim() : null
+      })
       setTicket(created)
       onSuccess?.(created)
     } catch (e) {
@@ -58,6 +74,8 @@ function AppealForm({ initialUrl = '', onSuccess }) {
     setTicket(null)
     setUrl(initialUrl)
     setDetail('')
+    setRealName(false)
+    setContact('')
     setError('')
   }
 
@@ -65,18 +83,8 @@ function AppealForm({ initialUrl = '', onSuccess }) {
     return (
       <Box className="flex flex-col gap-3">
         <Alert severity="success">
-          申诉已提交，票据 #{ticket.issueNumber}。维护组会在 GitHub 跟进处理，进展请查看 Issue。
+          申诉已提交，票据 #{ticket.id}。维护组会尽快跟进处理，请留意站点状态。
         </Alert>
-        <Button
-          component="a"
-          href={ticket.htmlUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="outlined"
-          startIcon={<OpenInNewRoundedIcon />}
-        >
-          查看 GitHub Issue
-        </Button>
         <Button variant="text" onClick={reset}>
           再提交一条
         </Button>
@@ -121,6 +129,39 @@ function AppealForm({ initialUrl = '', onSuccess }) {
         onChange={(event) => setDetail(event.target.value)}
         helperText={needsDetail ? '选择「其他」时必须说明具体原因。' : '可留空；建议说明站点当前实际情况。'}
       />
+      {/* 实名提交开关：默认匿名；开启后联系方式仅维护组可见，需明确告知 */}
+      <Box>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={realName}
+              onChange={(event) => {
+                setRealName(event.target.checked)
+                setError('')
+              }}
+            />
+          }
+          label="同意实名提交"
+        />
+        <Typography variant="caption" color="text.secondary" className="block">
+          {realName
+            ? '联系方式仅维护组可见，用于联系你，不会公开显示。'
+            : '默认匿名提交。开启后可留下邮箱或其他联系方式，便于维护组联系你。'}
+        </Typography>
+        {realName ? (
+          <TextField
+            fullWidth
+            size="small"
+            className="mt-3"
+            label="联系方式（邮箱或其他）"
+            required
+            value={contact}
+            onChange={(event) => setContact(event.target.value)}
+            helperText="邮箱、Telegram 等均可；仅维护组可见，不会公开。"
+            slotProps={{ htmlInput: { maxLength: MAX_CONTACT_LENGTH } }}
+          />
+        ) : null}
+      </Box>
       {error ? <Alert severity="error">{error}</Alert> : null}
       <Button
         type="submit"
