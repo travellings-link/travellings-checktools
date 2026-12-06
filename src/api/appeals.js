@@ -16,13 +16,14 @@ export function normalizeDomain(value) {
   }
 }
 
-// 同一域名可能有多条申诉：优先仍在处理中（open）的；否则取 GitHub 更新时间最新的。
+// 同一域名可能有多条申诉：优先仍在处理中（open）的；否则取更新时间最新的。
 function preferAppeal(candidate, current) {
   if ((candidate.state === 'open') !== (current.state === 'open')) return candidate.state === 'open'
-  return String(candidate.githubUpdatedAt || '') > String(current.githubUpdatedAt || '')
+  return String(candidate.updatedAt || '') > String(current.updatedAt || '')
 }
 
-// 申诉缓存列表（登录后可读）：后端定时同步自 GitHub 主仓库「反馈」Issue
+// 统一申诉列表（登录后可读）：站内申诉台账 + 定时拉取的 GitHub 历史「反馈」Issue 缓存。
+// 每条记录形如 { source: 'local'|'github', number, state, htmlUrl, domains, updatedAt, ... }。
 export async function fetchAppeals() {
   return listOf(await call(api.get('/appeals')))
 }
@@ -42,16 +43,17 @@ export async function fetchAppealMap() {
   return map
 }
 
-// 提交成功后把票据立即写入本地申诉缓存：后端虽已 upsert 缓存，但等下一次拉取
-// 会让徽章停留在「发起申诉」，可能诱导重复建 Issue。这里构造与 AppealDto 同形的 open 记录。
+// 提交成功后把票据立即写入本地申诉缓存：后端虽已落库，但等下一次拉取
+// 会让徽章停留在「发起申诉」，可能诱导重复提交。这里构造与 AppealDto 同形的 open 站内记录。
 export function appealFromTicket(ticket, url) {
   const domain = normalizeDomain(url)
   return {
-    issueNumber: ticket.issueNumber,
+    source: 'local',
+    number: ticket.id,
     state: 'open',
-    htmlUrl: ticket.htmlUrl,
+    htmlUrl: null,
     domains: domain ? [domain] : [],
-    githubUpdatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString()
   }
 }
 
@@ -68,22 +70,29 @@ export function mergeAppealTicket(map, ticket, url) {
   return next
 }
 
-// 列表展示顺序：处理中（open）在前，其余按 GitHub 更新时间倒序
+// 列表展示顺序：处理中（open）在前，其余按更新时间倒序
 export function sortAppeals(list) {
   return [...list].sort((a, b) => {
     const openDiff = (b.state === 'open') - (a.state === 'open')
     if (openDiff !== 0) return openDiff
-    return String(b.githubUpdatedAt || '').localeCompare(String(a.githubUpdatedAt || ''))
+    return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
   })
 }
 
-// 公开申诉提交（无需登录）：后端直建 GitHub Issue，返回票据 { issueNumber, htmlUrl }
-export async function submitAppeal({ url, reason, detail }) {
-  const body = await call(api.post('/appeals', { url, reason, detail }))
+// 公开申诉提交（无需登录）：后端落库站内申诉台账，返回票据 { id }。
+// contact 为可选联系方式（实名提交开关开启时必填），仅维护组可见；匿名时传 null。
+export async function submitAppeal({ url, reason, detail, contact = null }) {
+  const body = await call(api.post('/appeals', { url, reason, detail, contact }))
   return body.data
 }
 
-// 手动同步：仅维护组（后端门禁）
+// 维护组标记站内申诉状态（open/closed），返回更新后的记录
+export async function setAppealState(number, state) {
+  const body = await call(api.post(`/appeals/${number}/state`, { state }))
+  return body.data
+}
+
+// 手动拉取 GitHub 历史「反馈」Issue：仅维护组（后端门禁）
 export async function syncAppeals() {
   const body = await call(api.post('/appeals/sync'))
   return body.data

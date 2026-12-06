@@ -1,6 +1,19 @@
-import { Alert, Box, Button, Card, CardContent, Typography } from '@mui/material'
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Typography
+} from '@mui/material'
 import GitHubIcon from '@mui/icons-material/GitHub'
-import { useEffect } from 'react'
+import GavelRoundedIcon from '@mui/icons-material/GavelRounded'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import AppealForm from '../components/AppealForm'
@@ -28,6 +41,7 @@ function LoginPage() {
   const { startGithubLogin, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [appealOpen, setAppealOpen] = useState(false)
 
   const searchParams = new URLSearchParams(location.search)
   const redirect = toSafeRedirect(searchParams.get('redirect'))
@@ -44,7 +58,7 @@ function LoginPage() {
   return (
     <Box className="mx-auto flex min-h-screen w-full max-w-[1100px] items-center px-4 py-8 sm:px-6">
       <Box className="grid w-full gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <Box className="hidden rounded-3xl bg-gradient-to-br from-[#A2CCCE] via-[#b8d5d6] to-[#CEB0A1] p-8 text-white shadow-xl lg:row-span-2 lg:block">
+        <Box className="hidden rounded-3xl bg-gradient-to-br from-[#A2CCCE] via-[#b8d5d6] to-[#CEB0A1] p-8 text-white shadow-xl lg:block lg:min-h-[420px]">
           <Box
             component="img"
             src="/icon.webp"
@@ -92,22 +106,42 @@ function LoginPage() {
             >
               使用 GitHub 登录
             </Button>
-          </CardContent>
-        </Card>
 
-        {/* 公开申诉模块：无需登录；与站点行「发起申诉」共用同一表单组件 */}
-        <Card className="rounded-3xl bg-white/90 shadow-lg backdrop-blur lg:col-start-2">
-          <CardContent className="p-6 sm:p-8">
-            <Typography variant="h5" className="font-semibold text-slate-900">
-              站点申诉
+            {/* 公开申诉入口：无需登录；点击打开二级弹窗，与站点行「发起申诉」共用同一表单组件 */}
+            <Divider className="my-5">
+              <Typography variant="caption" color="text.secondary">
+                站点被判定异常？
+              </Typography>
+            </Divider>
+            <Button
+              fullWidth
+              variant="outlined"
+              size="large"
+              startIcon={<GavelRoundedIcon />}
+              className="h-11"
+              onClick={() => setAppealOpen(true)}
+            >
+              站点申诉（无需登录）
+            </Button>
+            <Typography variant="caption" color="text.secondary" className="mt-2 block text-center">
+              提交申诉后维护组会尽快跟进处理。
             </Typography>
-            <Typography variant="body2" color="text.secondary" className="mt-1 mb-4">
-              无需登录。站点被巡查判定异常时在此提交申诉，维护组会在 GitHub 跟进处理。
-            </Typography>
-            <AppealForm />
           </CardContent>
         </Card>
       </Box>
+
+      <Dialog open={appealOpen} onClose={() => setAppealOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>站点申诉</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" className="mb-4">
+            无需登录。站点被巡查判定异常时在此提交申诉，维护组会尽快跟进处理。
+          </Typography>
+          <AppealForm />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAppealOpen(false)}>关闭</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }
