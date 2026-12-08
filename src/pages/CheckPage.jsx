@@ -6,6 +6,11 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Link,
   Snackbar,
   TextField,
@@ -14,6 +19,7 @@ import {
 } from '@mui/material'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded'
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import ShuffleRoundedIcon from '@mui/icons-material/ShuffleRounded'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -27,6 +33,7 @@ import {
   updateSiteInspection
 } from '../api/travellings'
 import { markSitesChecked } from '../api/checked'
+import { fetchCount, resetCount } from '../api/count'
 import { fetchAppealMap, mergeAppealTicket, normalizeDomain } from '../api/appeals'
 import AppealBadge from '../components/AppealBadge'
 import ContactInfo from '../components/ContactInfo'
@@ -49,6 +56,10 @@ function CheckPage() {
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' })
   // 申诉缓存：加载失败静默降级为无徽章，不影响巡查主流程
   const [appeals, setAppeals] = useState({ ready: false, map: new Map() })
+  // 个人巡查计数：后端在标记已巡查时自动累加，这里只读与清零
+  const [patrolCount, setPatrolCount] = useState(null)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -58,6 +69,20 @@ function CheckPage() {
       })
       .catch(() => {
         if (!cancelled) setAppeals({ ready: true, map: new Map() })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCount()
+      .then((count) => {
+        if (!cancelled) setPatrolCount(count)
+      })
+      .catch(() => {
+        if (!cancelled) setPatrolCount(null)
       })
     return () => {
       cancelled = true
@@ -133,12 +158,30 @@ function CheckPage() {
       const statusChanged = (updatedSite.status || statusInput) !== originalStatus
       const marked = await markSitesChecked([requestedId], '随机巡查', statusChanged)
       showToast(marked > 0 ? '状态与 Tag 修改成功，已计入本轮巡查' : '状态与 Tag 修改成功')
+      // 计数由后端自动累加；刷新一次让页脚数字与数据库对齐。失败不打断主流程。
+      fetchCount()
+        .then((count) => setPatrolCount(count))
+        .catch(() => {})
     } catch (error) {
       showToast(travellingsErrorMessage(error, '状态与 Tag 修改失败'), 'error')
     } finally {
       setSaving(false)
     }
   }, [currentSite, saving, showToast, statusInput, tagInput])
+
+  const resetPatrolCount = useCallback(async () => {
+    setResetOpen(false)
+    setResetting(true)
+    try {
+      await resetCount()
+      setPatrolCount(0)
+      showToast('巡查计数已清零')
+    } catch (error) {
+      showToast('清零失败，请稍后再试', 'error')
+    } finally {
+      setResetting(false)
+    }
+  }, [showToast])
 
   const safeCurrentUrl = (() => {
     try {
@@ -295,6 +338,39 @@ function CheckPage() {
           </CardContent>
         </Card>
       )}
+
+      <Box className="mt-4 flex flex-wrap items-center gap-3">
+        <Typography variant="body2" color="text.secondary">
+          我的巡查计数：{patrolCount ?? '—'}
+        </Typography>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<RestartAltRoundedIcon />}
+          disabled={resetting || patrolCount == null || patrolCount === 0}
+          onClick={() => setResetOpen(true)}
+        >
+          清零计数
+        </Button>
+        <Typography variant="caption" color="text.secondary">
+          标记站点为已巡查时自动累加；清零只影响自己的统计，不影响巡查进度。
+        </Typography>
+      </Box>
+
+      <Dialog open={resetOpen} onClose={() => setResetOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>清零巡查计数？</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            只清零你自己的巡查计数（当前 {patrolCount ?? '—'}），本轮站点巡查进度不受影响。
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setResetOpen(false)}>取消</Button>
+          <Button variant="contained" onClick={resetPatrolCount} disabled={resetting}>
+            确定
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar open={toast.open} autoHideDuration={3200} onClose={() => setToast((value) => ({ ...value, open: false }))}>
         <Alert
