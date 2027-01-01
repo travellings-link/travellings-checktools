@@ -26,7 +26,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
-import { formatTime } from '../utils/time'
+import { formatDuration, formatTime, parseBackendTime } from '../utils/time'
 
 const MARKDOWN_COMPONENTS = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
@@ -45,6 +45,7 @@ const MARKDOWN_SCHEMA = {
 
 const REMARK_PLUGINS = [remarkGfm]
 const REHYPE_PLUGINS = [rehypeRaw, [rehypeSanitize, MARKDOWN_SCHEMA]]
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
 function IssueRepliesPage() {
@@ -54,6 +55,13 @@ function IssueRepliesPage() {
   const [expanded, setExpanded] = useState(null)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [now, setNow] = useState(() => Date.now())
+
+  // Reopen 时长随时间走，每 30 秒刷新一次显示
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -79,6 +87,25 @@ function IssueRepliesPage() {
   const handlePageChange = (_, nextPage) => {
     setPage(nextPage)
     setExpanded(null)
+  }
+
+  // 上一次 Open 时间 = 最后一次 Reopen 时间（若有），否则创建时间；超 14 天橙色、超 30 天红色。
+  const renderDuration = (issue) => {
+    const openIso = issue.lastReopenedAt || issue.createdAt
+    const openDate = openIso ? parseBackendTime(openIso) : null
+    if (!openDate) return '—'
+    const elapsed = now - openDate.getTime()
+    const duration = formatDuration(elapsed)
+    if (!duration) return '—'
+    const color = elapsed > 30 * DAY_MS ? 'error.main' : elapsed > 14 * DAY_MS ? 'warning.main' : 'text.primary'
+    return (
+      <Box>
+        <Typography variant="body2" sx={{ color, fontWeight: 500 }}>{duration}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          {formatTime(openIso)}
+        </Typography>
+      </Box>
+    )
   }
 
   const handleRowsPerPageChange = (event) => {
@@ -120,12 +147,13 @@ function IssueRepliesPage() {
         </Paper>
       ) : (
         <TableContainer component={Paper} className="rounded-2xl">
-          <Table size="small" sx={{ minWidth: 720 }}>
+          <Table size="small" sx={{ minWidth: 900 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Issue 标题</TableCell>
                 <TableCell>标签</TableCell>
                 <TableCell>最后回复者</TableCell>
+                <TableCell>上次 Open 时间</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -191,10 +219,11 @@ function IssueRepliesPage() {
                           <Typography variant="body2" color="text.secondary">暂无回复</Typography>
                         )}
                       </TableCell>
+                      <TableCell>{renderDuration(issue)}</TableCell>
                     </TableRow>
                     {open ? (
                       <TableRow className="bg-slate-50">
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={4}>
                           <Box className="flex flex-col gap-3 py-2">
                             {reply ? (
                               <Box className="issue-markdown max-h-80 overflow-auto text-sm leading-6 text-slate-700">
