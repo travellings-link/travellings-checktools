@@ -72,6 +72,8 @@ const MESSAGE_ZH = {
   'Unable to update data': '数据更新失败',
   'Invalid request': '请求参数有误',
   'Invalid log id': '日志 ID 无效',
+  'GitHub API unavailable': '无法获取 GitHub 数据，请稍后重试',
+  'GitHub token is not configured': '后端未配置 GitHub 访问令牌',
   'Internal error': '服务器内部错误'
 }
 

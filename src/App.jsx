@@ -4,6 +4,7 @@ import AppLayout from './layouts/AppLayout'
 import AppealsPage from './pages/AppealsPage'
 import CheckPage from './pages/CheckPage'
 import DashboardPage from './pages/DashboardPage'
+import IssueRepliesPage from './pages/IssueRepliesPage'
 import AuthTransitionPage from './pages/AuthTransitionPage'
 import LoginPage from './pages/LoginPage'
 import ManagePage from './pages/ManagePage'
@@ -32,6 +33,7 @@ function App() {
         <Route path="check" element={<CheckPage />} />
         {/* 申诉处理：巡查组与维护组均可见（后端 GET /appeals 同口径） */}
         <Route path="appeals" element={<AppealsPage />} />
+        <Route path="issues" element={<IssueRepliesPage />} />
         <Route path="records" element={<RecordsPage />} />
         {/* 规则修订专题 · 非 RUN 倒查；专题结束后连同页面一起删除 */}
         <Route
