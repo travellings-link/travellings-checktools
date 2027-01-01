@@ -18,6 +18,8 @@ import {
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Fragment, useCallback, useEffect, useState } from 'react'
@@ -27,8 +29,22 @@ import { githubAvatar } from '../utils/avatar'
 import { formatTime } from '../utils/time'
 
 const MARKDOWN_COMPONENTS = {
-  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />
+  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+  img: ({ node: _node, ...props }) => <img {...props} loading="lazy" />
 }
+
+// GitHub 上传的图片在评论里是原始 <img> HTML（带 width/height/alt），
+// react-markdown 默认不解析 HTML，需要 rehype-raw，再用白名单清洗掉危险标签和属性。
+const MARKDOWN_SCHEMA = {
+  ...defaultSchema,
+  attributes: {
+    ...defaultSchema.attributes,
+    img: [...(defaultSchema.attributes?.img || []), 'alt', 'title', 'width', 'height'],
+  }
+}
+
+const REMARK_PLUGINS = [remarkGfm]
+const REHYPE_PLUGINS = [rehypeRaw, [rehypeSanitize, MARKDOWN_SCHEMA]]
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
 function IssueRepliesPage() {
@@ -183,7 +199,11 @@ function IssueRepliesPage() {
                             {reply ? (
                               <Box className="issue-markdown max-h-80 overflow-auto text-sm leading-6 text-slate-700">
                                 {reply.body?.trim() ? (
-                                  <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                                  <Markdown
+                                    remarkPlugins={REMARK_PLUGINS}
+                                    rehypePlugins={REHYPE_PLUGINS}
+                                    components={MARKDOWN_COMPONENTS}
+                                  >
                                     {reply.body}
                                   </Markdown>
                                 ) : (
