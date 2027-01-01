@@ -11,6 +11,7 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   Typography
 } from '@mui/material'
@@ -30,6 +31,8 @@ function IssueRepliesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState(null)
+  const [page, setPage] = useState(0)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -48,6 +51,20 @@ function IssueRepliesPage() {
   }, [load])
 
   const toggle = (number) => setExpanded((current) => (current === number ? null : number))
+  const pageCount = Math.max(1, Math.ceil(issues.length / rowsPerPage))
+  const currentPage = Math.min(page, pageCount - 1)
+  const visibleIssues = issues.slice(currentPage * rowsPerPage, currentPage * rowsPerPage + rowsPerPage)
+
+  const handlePageChange = (_, nextPage) => {
+    setPage(nextPage)
+    setExpanded(null)
+  }
+
+  const handleRowsPerPageChange = (event) => {
+    setRowsPerPage(Number(event.target.value))
+    setPage(0)
+    setExpanded(null)
+  }
 
   return (
     <Box className="flex flex-col gap-4">
@@ -91,7 +108,7 @@ function IssueRepliesPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {issues.map((issue) => {
+              {visibleIssues.map((issue) => {
                 const open = expanded === issue.number
                 const reply = issue.lastReply
                 return (
@@ -193,6 +210,17 @@ function IssueRepliesPage() {
               })}
             </TableBody>
           </Table>
+          <TablePagination
+            component="div"
+            count={issues.length}
+            page={currentPage}
+            onPageChange={handlePageChange}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={handleRowsPerPageChange}
+            rowsPerPageOptions={[10, 20, 50]}
+            labelRowsPerPage="每页条数"
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / 共 ${count} 条`}
+          />
         </TableContainer>
       )}
     </Box>
