@@ -26,7 +26,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
-import { formatTime } from '../utils/time'
+import { formatDuration, formatTime, parseBackendTime } from '../utils/time'
 
 const MARKDOWN_COMPONENTS = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
@@ -54,6 +54,13 @@ function IssueRepliesPage() {
   const [expanded, setExpanded] = useState(null)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [now, setNow] = useState(() => Date.now())
+
+  // 相对时长随时间走，每 30 秒刷新一次显示
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -85,6 +92,37 @@ function IssueRepliesPage() {
     setRowsPerPage(Number(event.target.value))
     setPage(0)
     setExpanded(null)
+  }
+
+  // 曾被 Reopen 的 Issue 显示「已 Reopen 多久」（自最后一次 Reopen 起算），否则显示自首次创建起算的开启时长。
+  const renderOpenDuration = (issue) => {
+    const reopenedDate = issue.lastReopenedAt ? parseBackendTime(issue.lastReopenedAt) : null
+    if (reopenedDate) {
+      const duration = formatDuration(now - reopenedDate.getTime())
+      if (!duration) return '—'
+      return (
+        <Box>
+          <Typography variant="body2" color="warning.main" className="font-medium">
+            已 Reopen {duration}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {formatTime(issue.lastReopenedAt)} 重新开启
+          </Typography>
+        </Box>
+      )
+    }
+    const createdDate = issue.createdAt ? parseBackendTime(issue.createdAt) : null
+    if (!createdDate) return '—'
+    const duration = formatDuration(now - createdDate.getTime())
+    if (!duration) return '—'
+    return (
+      <Box>
+        <Typography variant="body2">已开启 {duration}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          创建于 {formatTime(issue.createdAt)}
+        </Typography>
+      </Box>
+    )
   }
 
   return (
@@ -120,12 +158,13 @@ function IssueRepliesPage() {
         </Paper>
       ) : (
         <TableContainer component={Paper} className="rounded-2xl">
-          <Table size="small" sx={{ minWidth: 720 }}>
+          <Table size="small" sx={{ minWidth: 920 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Issue 标题</TableCell>
                 <TableCell>标签</TableCell>
                 <TableCell>最后回复者</TableCell>
+                <TableCell>Reopen / 开启时长</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -191,10 +230,11 @@ function IssueRepliesPage() {
                           <Typography variant="body2" color="text.secondary">暂无回复</Typography>
                         )}
                       </TableCell>
+                      <TableCell>{renderOpenDuration(issue)}</TableCell>
                     </TableRow>
                     {open ? (
                       <TableRow className="bg-slate-50">
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={4}>
                           <Box className="flex flex-col gap-3 py-2">
                             {reply ? (
                               <Box className="issue-markdown max-h-80 overflow-auto text-sm leading-6 text-slate-700">
