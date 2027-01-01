@@ -1,3 +1,5 @@
+import { Box, CircularProgress } from '@mui/material'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAdmin, RequireApproved, RequireAuth } from './components/RouteGuards'
 import AppLayout from './layouts/AppLayout'
@@ -12,6 +14,8 @@ import NotFoundPage from './pages/NotFoundPage'
 import RecordsPage from './pages/RecordsPage'
 import RunReviewPage from './pages/RunReviewPage'
 import UsersPage from './pages/UsersPage'
+
+const IssueRepliesPage = lazy(() => import('./pages/IssueRepliesPage'))
 
 function App() {
   return (
@@ -32,6 +36,20 @@ function App() {
         <Route path="check" element={<CheckPage />} />
         {/* 申诉处理：巡查组与维护组均可见（后端 GET /appeals 同口径） */}
         <Route path="appeals" element={<AppealsPage />} />
+        <Route
+          path="issues"
+          element={
+            <Suspense
+              fallback={
+                <Box className="flex justify-center py-10">
+                  <CircularProgress aria-label="正在加载 Issue 页面" />
+                </Box>
+              }
+            >
+              <IssueRepliesPage />
+            </Suspense>
+          }
+        />
         <Route path="records" element={<RecordsPage />} />
         {/* 规则修订专题 · 非 RUN 倒查；专题结束后连同页面一起删除 */}
         <Route
