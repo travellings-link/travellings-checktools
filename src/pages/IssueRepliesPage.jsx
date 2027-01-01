@@ -18,12 +18,17 @@ import {
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
-import { renderMarkdown } from '../utils/markdown'
 import { formatTime } from '../utils/time'
+
+const MARKDOWN_COMPONENTS = {
+  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />
+}
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
 function IssueRepliesPage() {
@@ -176,8 +181,14 @@ function IssueRepliesPage() {
                         <TableCell colSpan={3}>
                           <Box className="flex flex-col gap-3 py-2">
                             {reply ? (
-                              <Box className="max-h-80 overflow-auto break-words text-sm leading-6 text-slate-700">
-                                {reply.body?.trim() ? renderMarkdown(reply.body) : '（空内容）'}
+                              <Box className="issue-markdown max-h-80 overflow-auto text-sm leading-6 text-slate-700">
+                                {reply.body?.trim() ? (
+                                  <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                                    {reply.body}
+                                  </Markdown>
+                                ) : (
+                                  '（空内容）'
+                                )}
                               </Box>
                             ) : (
                               <Typography variant="body2" color="text.secondary">该 Issue 还没有评论。</Typography>

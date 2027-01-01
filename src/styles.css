@@ -17,3 +17,146 @@ body {
 #root {
   min-height: 100vh;
 }
+
+.issue-markdown {
+  overflow-wrap: anywhere;
+}
+
+.issue-markdown > :first-child {
+  margin-top: 0;
+}
+
+.issue-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.issue-markdown p,
+.issue-markdown ul,
+.issue-markdown ol,
+.issue-markdown pre,
+.issue-markdown blockquote,
+.issue-markdown table {
+  margin: 0.5rem 0;
+}
+
+.issue-markdown h1,
+.issue-markdown h2,
+.issue-markdown h3,
+.issue-markdown h4,
+.issue-markdown h5,
+.issue-markdown h6 {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.issue-markdown h1 {
+  font-size: 1.1rem;
+}
+
+.issue-markdown h2 {
+  font-size: 1.05rem;
+}
+
+.issue-markdown h3,
+.issue-markdown h4,
+.issue-markdown h5,
+.issue-markdown h6 {
+  font-size: 0.95rem;
+}
+
+.issue-markdown ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.issue-markdown ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.issue-markdown li {
+  margin: 0.15rem 0;
+}
+
+.issue-markdown li > p {
+  margin: 0;
+}
+
+.issue-markdown blockquote {
+  border-left: 4px solid #cbd5e1;
+  padding-left: 0.75rem;
+  color: #475569;
+}
+
+.issue-markdown code {
+  border-radius: 4px;
+  background: #e2e8f0;
+  padding: 0.1rem 0.3rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.issue-markdown pre {
+  overflow: auto;
+  border-radius: 8px;
+  background: #f1f5f9;
+  padding: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.issue-markdown pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+.issue-markdown a {
+  color: #0369a1;
+  text-decoration: none;
+}
+
+.issue-markdown a:hover {
+  text-decoration: underline;
+}
+
+.issue-markdown img {
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.issue-markdown hr {
+  margin: 0.75rem 0;
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.issue-markdown table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+.issue-markdown th,
+.issue-markdown td {
+  border: 1px solid #e2e8f0;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+
+.issue-markdown th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.issue-markdown input[type='checkbox'] {
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
