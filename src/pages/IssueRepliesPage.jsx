@@ -21,6 +21,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
+import { renderMarkdown } from '../utils/markdown'
 import { formatTime } from '../utils/time'
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
@@ -146,12 +147,7 @@ function IssueRepliesPage() {
                             >
                               {(reply.author || '?').slice(0, 1).toUpperCase()}
                             </Avatar>
-                            <Box>
-                              <Typography variant="body2">{reply.author || '未知用户'}</Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {formatTime(reply.createdAt)}
-                              </Typography>
-                            </Box>
+                            <Typography variant="body2">{reply.author || '未知用户'}</Typography>
                           </Box>
                         ) : (
                           <Typography variant="body2" color="text.secondary">暂无回复</Typography>
@@ -163,8 +159,8 @@ function IssueRepliesPage() {
                         <TableCell colSpan={3}>
                           <Box className="flex flex-col gap-3 py-2">
                             {reply ? (
-                              <Box className="max-h-80 overflow-auto whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
-                                {reply.body || '（空内容）'}
+                              <Box className="max-h-80 overflow-auto break-words text-sm leading-6 text-slate-700">
+                                {reply.body?.trim() ? renderMarkdown(reply.body) : '（空内容）'}
                               </Box>
                             ) : (
                               <Typography variant="body2" color="text.secondary">该 Issue 还没有评论。</Typography>
