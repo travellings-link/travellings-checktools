@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
     "build": "vite build",
     "preview": "npm run build && node scripts/wrangler-dev.mjs",
     "deploy": "npm run build && wrangler deploy"

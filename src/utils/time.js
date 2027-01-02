@@ -28,3 +28,19 @@ export function formatDuration(ms) {
   const restHours = hours % 24
   return restHours ? `${days} 天 ${restHours} 小时` : `${days} 天`
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// 上次 Open 优先使用有效的 Reopen 时间，否则用创建时间。
+export function getIssueOpenDuration({ lastReopenedAt, createdAt }, now) {
+  const openDate = parseBackendTime(lastReopenedAt) ?? parseBackendTime(createdAt)
+  if (!openDate) return null
+
+  const elapsed = Math.max(0, now - openDate.getTime())
+  const duration = formatDuration(elapsed)
+  if (!duration) return null
+
+  const overdueDays = elapsed > 30 * DAY_MS ? 30 : elapsed > 14 * DAY_MS ? 14 : null
+  const label = overdueDays && duration === `${overdueDays} 天` ? `${duration}+` : duration
+  return { openDate, label, overdueDays }
+}

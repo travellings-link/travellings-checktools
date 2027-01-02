@@ -26,7 +26,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
-import { formatDuration, formatTime, parseBackendTime } from '../utils/time'
+import { formatTime, getIssueOpenDuration } from '../utils/time'
 
 const MARKDOWN_COMPONENTS = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
@@ -45,7 +45,6 @@ const MARKDOWN_SCHEMA = {
 
 const REMARK_PLUGINS = [remarkGfm]
 const REHYPE_PLUGINS = [rehypeRaw, [rehypeSanitize, MARKDOWN_SCHEMA]]
-const DAY_MS = 24 * 60 * 60 * 1000
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
 function IssueRepliesPage() {
@@ -89,20 +88,21 @@ function IssueRepliesPage() {
     setExpanded(null)
   }
 
-  // 上一次 Open 时间 = 最后一次 Reopen 时间（若有），否则创建时间；超 14 天橙色、超 30 天红色。
   const renderDuration = (issue) => {
-    const openIso = issue.lastReopenedAt || issue.createdAt
-    const openDate = openIso ? parseBackendTime(openIso) : null
-    if (!openDate) return '—'
-    const elapsed = now - openDate.getTime()
-    const duration = formatDuration(elapsed)
+    const duration = getIssueOpenDuration(issue, now)
     if (!duration) return '—'
-    const color = elapsed > 30 * DAY_MS ? 'error.main' : elapsed > 14 * DAY_MS ? 'warning.main' : 'text.primary'
+    const { openDate, label, overdueDays } = duration
+    const color = overdueDays === 30 ? 'error.main' : overdueDays === 14 ? 'warning.main' : 'text.primary'
     return (
       <Box>
-        <Typography variant="body2" sx={{ color, fontWeight: 500 }}>{duration}</Typography>
+        <Typography variant="body2" sx={{ color, fontWeight: 500 }}>{label}</Typography>
+        {overdueDays && (
+          <Typography variant="caption" display="block" color="text.secondary">
+            已超过 {overdueDays} 天
+          </Typography>
+        )}
         <Typography variant="caption" color="text.secondary">
-          {formatTime(openIso)}
+          {formatTime(openDate)}
         </Typography>
       </Box>
     )
