@@ -22,7 +22,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { fetchIssueLastReplies } from '../api/issues'
 import { githubAvatar } from '../utils/avatar'
@@ -45,6 +45,41 @@ const MARKDOWN_SCHEMA = {
 
 const REMARK_PLUGINS = [remarkGfm]
 const REHYPE_PLUGINS = [rehypeRaw, [rehypeSanitize, MARKDOWN_SCHEMA]]
+const IssueClock = createContext(null)
+
+function IssueTableBody({ children }) {
+  const [now, setNow] = useState(() => Date.now())
+
+  // 所有时长单元格共享一个定时器；只有订阅时钟的单元格随 tick 更新。
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return <IssueClock.Provider value={now}><TableBody>{children}</TableBody></IssueClock.Provider>
+}
+
+function OpenDurationCell({ issue }) {
+  const now = useContext(IssueClock)
+  const duration = getIssueOpenDuration(issue, now)
+  if (!duration) return <TableCell>—</TableCell>
+
+  const { openDate, label, overdueDays } = duration
+  const color = overdueDays === 30 ? 'error.main' : overdueDays === 14 ? 'warning.main' : 'text.primary'
+  return (
+    <TableCell>
+      <Typography variant="body2" sx={{ color, fontWeight: 500 }}>{label}</Typography>
+      {overdueDays && (
+        <Typography variant="caption" display="block" color="text.secondary">
+          已超过 {overdueDays} 天
+        </Typography>
+      )}
+      <Typography variant="caption" color="text.secondary">
+        {formatTime(openDate)}
+      </Typography>
+    </TableCell>
+  )
+}
 
 // Issue 最新回复：列出 travellings 主仓库的 open Issue，展开看最后一条回复并跳转 GitHub。
 function IssueRepliesPage() {
@@ -54,13 +89,6 @@ function IssueRepliesPage() {
   const [expanded, setExpanded] = useState(null)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
-  const [now, setNow] = useState(() => Date.now())
-
-  // Reopen 时长随时间走，每 30 秒刷新一次显示
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -86,26 +114,6 @@ function IssueRepliesPage() {
   const handlePageChange = (_, nextPage) => {
     setPage(nextPage)
     setExpanded(null)
-  }
-
-  const renderDuration = (issue) => {
-    const duration = getIssueOpenDuration(issue, now)
-    if (!duration) return '—'
-    const { openDate, label, overdueDays } = duration
-    const color = overdueDays === 30 ? 'error.main' : overdueDays === 14 ? 'warning.main' : 'text.primary'
-    return (
-      <Box>
-        <Typography variant="body2" sx={{ color, fontWeight: 500 }}>{label}</Typography>
-        {overdueDays && (
-          <Typography variant="caption" display="block" color="text.secondary">
-            已超过 {overdueDays} 天
-          </Typography>
-        )}
-        <Typography variant="caption" color="text.secondary">
-          {formatTime(openDate)}
-        </Typography>
-      </Box>
-    )
   }
 
   const handleRowsPerPageChange = (event) => {
@@ -156,7 +164,7 @@ function IssueRepliesPage() {
                 <TableCell>上次 Open 时间</TableCell>
               </TableRow>
             </TableHead>
-            <TableBody>
+            <IssueTableBody>
               {visibleIssues.map((issue) => {
                 const open = expanded === issue.number
                 const reply = issue.lastReply
@@ -219,7 +227,7 @@ function IssueRepliesPage() {
                           <Typography variant="body2" color="text.secondary">暂无回复</Typography>
                         )}
                       </TableCell>
-                      <TableCell>{renderDuration(issue)}</TableCell>
+                      <OpenDurationCell issue={issue} />
                     </TableRow>
                     {open ? (
                       <TableRow className="bg-slate-50">
@@ -268,7 +276,7 @@ function IssueRepliesPage() {
                   </Fragment>
                 )
               })}
-            </TableBody>
+            </IssueTableBody>
           </Table>
           <TablePagination
             component="div"
